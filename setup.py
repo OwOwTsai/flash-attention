@@ -30,6 +30,50 @@ from torch.utils.cpp_extension import (
     IS_HIP_EXTENSION,
 )
 
+def apply_msvc_patch():
+    if platform.system() != "Windows":
+        return
+
+    from setuptools.command.build_ext import build_ext
+    old_build_extensions = build_ext.build_extensions
+
+    def patched_build_extensions(self):
+        if self.compiler.compiler_type == "msvc":
+            old_spawn = self.compiler.spawn
+            
+            def new_spawn(cmd):
+                if "link.exe" in cmd[0].lower():
+                    new_cmd = []
+                    obj_files = []
+                    for arg in cmd:
+                        if arg.endswith(".obj"):
+                            obj_files.append(arg)
+                        else:
+                            new_cmd.append(arg)
+                    
+                    if obj_files:
+                        build_temp = self.build_temp
+                        os.makedirs(build_temp, exist_ok=True)
+                        response_file = os.path.join(build_temp, "linker_objects.args")
+                        
+                        with open(response_file, "w", encoding="utf-8") as f:
+                            for obj in obj_files:
+                                clean_obj = obj.strip('"')
+                                f.write(f'"{os.path.abspath(clean_obj)}"\n')
+                        
+                        new_cmd.append(f"@{response_file}")
+                        print(f"---> [ULTIMATE PATCH] Captured {len(obj_files)} objs into {response_file}")
+                        return old_spawn(new_cmd)
+                
+                return old_spawn(cmd)
+            
+            self.compiler.spawn = new_spawn
+            
+        return old_build_extensions(self)
+
+    build_ext.build_extensions = patched_build_extensions
+
+apply_msvc_patch()
 
 with open("README.md", "r", encoding="utf-8") as fh:
     long_description = fh.read()
@@ -199,7 +243,7 @@ def rename_cpp_to_cu(cpp_files):
 
 def validate_and_update_archs(archs):
     # List of allowed architectures
-    allowed_archs = ["native", "gfx1201", "gfx1100"]
+    allowed_archs = ["native", "gfx1201", "gfx1100", "gfx1151"]
 
     # Validate if each element in archs is in allowed_archs
     assert all(

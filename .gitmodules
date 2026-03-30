@@ -3,8 +3,8 @@
 	url = https://github.com/NVIDIA/cutlass.git
 [submodule "csrc/composable_kernel"]
 	path = csrc/composable_kernel
-	url = https://github.com/ROCm/composable_kernel.git
-	branch = develop
+	url = https://github.com/OwOwTsai/composable_kernel.git
+	branch = build_for_windows
 [submodule "third_party/aiter"]
 	path = third_party/aiter
 	url = https://github.com/ROCm/aiter.git
